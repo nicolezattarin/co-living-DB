@@ -2,85 +2,107 @@
   <img src="assets/cover.png" alt="Cover: a cutaway shared house standing on a stack of database discs" width="100%" />
 </p>
 
-# co-living-DB
-This repository contains the implementation of a database for a co-living business. The database is implemented in PostgreSQL and it is used to store all the information needed to manage a co-living business.
+# Co-living Database
 
-The development of this database is part of the course of Foundations of Databases at the University of Padova, contributors are listed at the end of this document.
+A PostgreSQL database that stores the information needed to run a co-living business: homes, tenants, contracts, managers, events, guests and reviews. It was developed as a team project for the Foundations of Databases course at the University of Padova.
 
-## Overview
-A co-living is a residential community living model that accommodates people living in the same dwelling unit, facilitated by a professional host. Co-living contributes to a lifestyle concentrated around an international community that provides shared housing for people with similar values or intentions.
-While people can create co-living situations on their own, businesses that facilitate the relationship provide some benefits. The main one is that they remove the burdens of doing it on your own, such as negotiating your own contract, furnishing the place and setting up utilities, Wi-Fi and other services. Co-living businesses take care of all of these factors and make it easy to move right in.
-Running a co-living business is similar to a hotel business in some ways, such as providing great service. In order to do that, the management team needs to have access to an easy-to-use tool to supervise their co-living business.
+## What is co-living?
 
-We develop a database capable of storing all the information needed to manage a co-living and to experience a great co-living experience.
-A full documentation of the conceptual and logical design of the database can be found in the [docs](docs) folder, as well as the physical implementation of the database in the [src](src) folder.
- 
-## ER Schema
-The image below shows the ER schema of the database.
+In a co-living home, people share the same living space, often with others who have similar values or interests. A company takes care of the contracts, furniture, utilities and Wi-Fi, so tenants can simply move in.
+
+Running such a company is similar to running a hotel. The management team needs one place to follow homes, people and services, and this database provides it.
+
+## Design
+
+| Step | Document |
+| --- | --- |
+| Requirement analysis | [`requirement_analysis.pdf`](docs/requirement_analysis.pdf) |
+| Conceptual and logical design | [`conceptual_logical_design.pdf`](docs/conceptual_logical_design.pdf) |
+| Physical schema | [`physical_schema_dev.pdf`](docs/physical_schema_dev.pdf) |
+
+### Entity-relationship schema
+
 <p align="center">
-    <img src="imgs/er.png" width="800" />
+  <img src="imgs/er.png" alt="Entity-relationship schema of the database" width="800" />
 </p>
 
-## Relational Schema
-The image below shows the relational schema of the database.
+### Relational schema
+
 <p align="center">
-    <img src="imgs/relational.png" width="800" />
+  <img src="imgs/relational.png" alt="Relational schema of the database" width="800" />
 </p>
 
-A full documentation of the conceptual and logical design of the database can be found in the [docs](docs) folder.
+## Getting started
 
+You need PostgreSQL and a user named `postgres`.
 
-## Physical Implementation and main queries
-The SQL implementation of the database can be found in the [src](src) folder, together with a simple example of how to populate the database with some data.
+> [!WARNING]
+> The first script deletes any existing database named `cldb` before it creates a new one.
 
-Some examples of queries are the following:
+```bash
+git clone https://github.com/nicolezattarin/co-living-DB.git
+cd co-living-DB
+psql -U postgres -d postgres -f src/db_creation.sql
+psql -U postgres -d cldb -f src/populate.sql
+psql -U postgres -d cldb -f src/queries.sql
+```
 
-1. Retrieve a list of the tenants staying in the co-living in ’Via Gaetano Trezza,18,Verona,37129,Verona,Italy’, together with their name, surname, national ID
+| File | Content |
+| --- | --- |
+| [`db_creation.sql`](src/db_creation.sql) | Creates the database and its tables |
+| [`populate.sql`](src/populate.sql) | Adds example data |
+| [`queries.sql`](src/queries.sql) | Example queries |
+| [`coLivingTenants.java`](src/coLivingTenants.java) | Reads the database from Java, through JDBC |
+
+## Example queries
+
+**1. Who lives in a given home?** Name, surname and national ID of the tenants.
+
 ```sql
-SELECT t.tenant_name , t.surname , t.national_id
-FROM co_living.tenant as t
-INNER JOIN co_living.contract as c ON t.tenant_id = c.tenant_ID
+SELECT t.tenant_name, t.surname, t.national_id
+FROM co_living.tenant AS t
+INNER JOIN co_living.contract AS c ON t.tenant_id = c.tenant_id
 WHERE c.co_living_address = 'Via Gaetano Trezza,18,Verona,37129,Verona,Italy';
 ```
 
-Output:
-<p align="left">
-    <img src="imgs/query1.png" width="400" />
+<p>
+  <img src="imgs/query1.png" alt="Output of the first query" width="400" />
 </p>
 
-2. List the managers of the tenants who have rated a co-living higher than 8, alongside with the grade and the review;
+**2. Which managers have the most satisfied tenants?** Managers of the tenants who gave a grade higher than 8, with the grade and the review.
+
 ```sql
-Select manager_name , manager_surname , grade , review From co_living.Manager AS M
-Inner Join (
-(Select * From co_living.rate Where grade>8) AS R
-Inner Join co_living.Contract AS C ON R.tenant_id=C.tenant_id) As L On M.manager_id=L.manager_id;
+SELECT m.manager_name, m.manager_surname, r.grade, r.review
+FROM co_living.manager AS m
+INNER JOIN co_living.contract AS c ON c.manager_id = m.manager_id
+INNER JOIN co_living.rate AS r ON r.tenant_id = c.tenant_id
+WHERE r.grade > 8;
 ```
 
-Output:
-<p align="left">
-    <img src="imgs/query2.png" width="450" />
+<p>
+  <img src="imgs/query2.png" alt="Output of the second query" width="450" />
 </p>
 
-3. Select which tenant invited a guest in the ’Cooking class’ event.
+**3. Who invited a guest to the cooking class?**
+
 ```sql
-SELECT Q.tenant_name
-FROM
-(SELECT * FROM co_living.tenant AS T
-INNER JOIN (Select * FROM co_living.guest AS G
-INNER JOIN (select * from co_living.guest_participation where event_name = 'Cooking class' ) AS P
-ON G.guest_id = P.guest_id) AS S
-ON T.tenant_id = S.tenant_id) AS Q;
+SELECT t.tenant_name
+FROM co_living.tenant AS t
+INNER JOIN co_living.guest AS g ON g.tenant_id = t.tenant_id
+INNER JOIN co_living.guest_participation AS p ON p.guest_id = g.guest_id
+WHERE p.event_name = 'Cooking class';
 ```
 
-Output:
-<p align="left">
-    <img src="imgs/query3.png" width="100" />
+<p>
+  <img src="imgs/query3.png" alt="Output of the third query" width="100" />
 </p>
 
-**Contributors**:
+## Contributors
 
-This project is the result of a team work of the following people:
-
-<p align="center">
-    <img src="imgs/people.png" width="400" />
+<p>
+  <img src="imgs/people.png" alt="Names of the ten contributors" width="400" />
 </p>
+
+## License
+
+Released under the [MIT License](LICENSE).
