@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/cover.png" alt="Cover: a cutaway shared house standing on a stack of database discs" width="100%" />
+  <img src="assets/cover.png" alt="Matrix of the database tables with a mark where one table references another" width="100%" />
 </p>
 
 # co-living-DB
